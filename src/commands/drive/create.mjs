@@ -2,8 +2,14 @@ import { connect } from "../../client.mjs";
 import { usageError } from "../../errors.mjs";
 import { receipt } from "../../output.mjs";
 
-/** The `set` spelling, carried over to a positional slot where it would be taken literally. */
-const ASSIGNMENT = /^(?:name|description)=/;
+/** The `set` spelling of one of this command's own two arguments. */
+const ARGUMENT = /^(?:name|description)=/;
+
+/**
+ * The `set` spelling of any field. Matched by shape, not against a list: the fields are the app's, and
+ * a list kept here is how `writable=true` once slipped through, as a drive described "writable=true".
+ */
+const ASSIGNMENT = /^[A-Za-z]\w*=/;
 
 /**
  * Name first, description second, both plain arguments — and no third. A surplus word is refused
@@ -11,10 +17,18 @@ const ASSIGNMENT = /^(?:name|description)=/;
  * drive described "scratch notes", created and reported as a success, with nothing downstream able to
  * see that a word landed somewhere the caller did not put it.
  *
- * `field=value` in the description slot is refused for the same reason. It is what anyone carries over
- * from `drive set`, and taken at face value it describes the drive as "description=scratch".
+ * `field=value` after the name is refused for the same reason. It is what anyone carries over from
+ * `drive set`, and taken at face value it becomes the description. Fields are set the way a workspace's
+ * are: create, then set.
  */
 function requireArgs([name, description, ...surplus]) {
+  const fields = [description, ...surplus].filter((word) => ASSIGNMENT.test(word ?? "") && !ARGUMENT.test(word));
+  if (fields.length > 0) {
+    throw usageError(
+      `${fields.map((word) => `"${word}"`).join(", ")} ${fields.length === 1 ? "is" : "are"} field=value. ` +
+        "Fields are not set here — create it, then: paodo drive set <drive-id> field=value ...",
+    );
+  }
   if (surplus.length > 0) {
     throw usageError(
       `Drive create takes a name and an optional description; ${surplus.map((word) => `"${word}"`).join(", ")} ` +
@@ -22,7 +36,7 @@ function requireArgs([name, description, ...surplus]) {
         'paodo drive create "Shared assets" "Scratch space for the render pipeline".',
     );
   }
-  if (description !== undefined && ASSIGNMENT.test(description)) {
+  if (description !== undefined && ARGUMENT.test(description)) {
     throw usageError(
       `The description is a plain argument here, not a field: ` +
         `paodo drive create "${name}" "${description.slice(description.indexOf("=") + 1)}". ` +

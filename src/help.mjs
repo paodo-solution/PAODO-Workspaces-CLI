@@ -367,7 +367,7 @@ export const HELP = {
   },
   "drive set": {
     usage: "paodo drive set <drive-id> field=value ...",
-    description: "Rename or re-describe a drive.",
+    description: "Change a drive's name, description or settings.",
     help: {
       fields: () => describeFields("drive"),
       validation: VALIDATION,
